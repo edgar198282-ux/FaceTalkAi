@@ -3464,6 +3464,10 @@ function forgetTvSystemFallback(ch){
 let tvWatchdogLastTime=-1;
 let tvWatchdogStalls=0;
 let tvPlaybackStable=false;
+let tvIptvUserPaused=false;
+let tvIptvProgressTicks=0;
+let tvSkipNativeRaceOnce='';
+function standaloneTvIptv(ch){return !!(window.ABAJ_STANDALONE&&nativeTv&&ch&&!ch.cinemaProvider&&!String(ch.id||'').startsWith('cinema:')&&!ch.cinemaItemId&&!ch.cinemaMediaId)}
 let tvAuthRefreshTimer=null;
 let tvChannelHeartbeatTimer=null;
 let tvShortcutTimer=null;
@@ -7271,6 +7275,7 @@ function handleTvChannelOk(){
 
 function suspendTvPlayback(){
   if(!nativeTv)return;
+  if(window.ABAJ_STANDALONE)cancelTvChannelStep();
   stopTvWatchdog();
   clearFirstFrameTimer();
   streamAttemptToken++;
@@ -7279,7 +7284,7 @@ function suspendTvPlayback(){
   setNativeMedia3Visible(false);
   try{if(window.AbajNative&&typeof AbajNative.nativeProbeStop==='function')AbajNative.nativeProbeStop()}catch(e){}
   const v=document.getElementById('video');
-  tvWasPlayingBeforePause=!!(current&&v&&!v.paused);
+  tvWasPlayingBeforePause=standaloneTvIptv(current)?!tvIptvUserPaused:!!(current&&v&&!v.paused);
   if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
   if(hls){try{hls.stopLoad()}catch(e){};try{hls.destroy()}catch(e){};hls=null}
   if(v){
@@ -7320,7 +7325,7 @@ function handleOnline(){
   if(networkRetryTimer){clearTimeout(networkRetryTimer);networkRetryTimer=null}
   const afterAuth=()=>{networkRetryTimer=setTimeout(()=>{
     networkRetryTimer=null;
-    if(current)startStream(current);
+    if(current){if(!standaloneTvIptv(current)||!tvIptvUserPaused)startStream(current)}
     else load();
   },700)};
   if(nativeTv)refreshTvAuth(true).finally(afterAuth);else afterAuth();
@@ -7979,6 +7984,9 @@ function recreateNativeTvVideo(){
   fresh.controls=false;
   fresh.volume=Math.max(0,Math.min(1,volume));
   fresh.muted=muted;
+  if(window.ABAJ_STANDALONE){
+    try{old.pause();old.removeAttribute('src');old.load()}catch(e){}
+  }
   old.parentNode.replaceChild(fresh,old);
 }
 function requestPlayerLandscape(){
@@ -8023,6 +8031,11 @@ function openPlayer(id){
   const ch=channels.find(x=>x.id===id)||
     (cinemaExternalChannel&&cinemaExternalChannel.id===id?cinemaExternalChannel:null);
   if(!ch)return;
+  if(window.ABAJ_STANDALONE&&nativeTv){
+    cancelTvChannelStep();
+    tvIptvUserPaused=false;
+    tvSkipNativeRaceOnce='';
+  }
   if(nativeTv){
     playbackOpenStartedAt=performance.now();
     playbackMetricSent=false;
@@ -8073,10 +8086,11 @@ function openPlayer(id){
   }
   setTimeout(()=>showTvPlayerUi(true),0);
   warmTvDirectConnection(ch);
-  if(nativeTv&&switchingChannel){
+  if(nativeTv&&switchingChannel&&!standaloneTvIptv(ch)){
     const switchId=String(ch.id||'');
+    const switchToken=streamAttemptToken;
     setTimeout(()=>{
-      if(current&&String(current.id||'')===switchId)startStream(ch);
+      if(switchToken===streamAttemptToken&&current&&String(current.id||'')===switchId)startStream(ch);
     },80);
   }else{
     startStream(ch);
@@ -8085,7 +8099,7 @@ function openPlayer(id){
   if(hudNow){hudNow.dataset.shownOnce='1';updatePlayerChannelHud();}
   syncDirtyLast=true;
   addRecent(ch.id,true);
-  filteredNow=getFiltered();
+  if(!standaloneTvIptv(ch)||!filteredNow.length||modeFilter==='recent')filteredNow=getFiltered();
   currentIndex=Math.max(0,filteredNow.findIndex(x=>x.id===id));
   document.getElementById('playerTitle').textContent=ch.name;
   document.getElementById('playerName').textContent=ch.name;
@@ -8119,7 +8133,6 @@ function openPlayer(id){
   document.getElementById('playerError').textContent='';
   updatePlayerFavoriteUi();
   updatePlayerRemaining();
-  updatePlayerChannelHud();
   updatePlayerChannelHud();
   if(nativeTv)showPlayerChannelHudForThreeSeconds();
   showTvZap(ch);
@@ -8164,6 +8177,7 @@ function stopTvWatchdog(){
   if(tvWatchdogTimer){clearInterval(tvWatchdogTimer);tvWatchdogTimer=null}
   tvWatchdogLastTime=-1;
   tvWatchdogStalls=0;
+  tvIptvProgressTicks=0;
 }
 function clearFirstFrameTimer(){
   if(firstFrameTimer){clearTimeout(firstFrameTimer);firstFrameTimer=null}
@@ -8423,7 +8437,7 @@ function tryCinemaNativeFallback(ch,src,attemptToken){
   }
 }
 
-function armFirstFrameTimer(ch,preferBackup,token){
+function armFirstFrameTimer(ch,preferBackup,token,forceWebCinema=false){
   clearFirstFrameTimer();
   if(!nativeTv||!ch)return;
   const usingHls=tvShouldUseHls(ch);
@@ -8436,7 +8450,8 @@ function armFirstFrameTimer(ch,preferBackup,token){
     if(token!==streamAttemptToken||!current||current.id!==ch.id)return;
     const v=document.getElementById('video');
     const wrap=document.querySelector('.videoWrap');
-    if((wrap&&wrap.classList.contains('frameReady'))||(v&&v.readyState>=2&&!v.paused))return;
+    if((wrap&&wrap.classList.contains('frameReady'))||(!standaloneTvIptv(ch)&&v&&v.readyState>=2&&!v.paused))return;
+    if(standaloneTvIptv(ch)&&(tvIptvUserPaused||document.hidden))return;
     const err=document.getElementById('playerError');
     if(nativeTv&&tvPlayerMode!=='hls'&&!tvForceSystemForChannel(ch)&&!tvUseHlsForChannel(ch)&&window.Hls&&Hls.isSupported()){
       playbackFallbackCount++;
@@ -8453,8 +8468,12 @@ function armFirstFrameTimer(ch,preferBackup,token){
     reportTvStreamFailure(ch,'first_frame_timeout');
     if(!preferBackup&&Number(ch.backup_count||0)>0){
       if(err)err.textContent='Медленный старт. Переключаю резерв…';
-      startStream(ch,true);
-      return;
+      if(standaloneTvIptv(ch)){
+        if(tryNextTvDirect(ch))return;
+      }else{
+        startStream(ch,true);
+        return;
+      }
     }
     if(err)err.textContent='Канал долго запускается. Переподключаю…';
     scheduleReconnect(ch,true);
@@ -8543,6 +8562,37 @@ function scheduleAdjacentPrefetch(ch){
 
 function startTvWatchdog(ch){
   if(!nativeTv)return;
+  if(standaloneTvIptv(ch)){
+    if(tvWatchdogTimer)return;
+    stopTvWatchdog();
+    scheduleAdjacentPrefetch(ch);
+    const token=streamAttemptToken;
+    tvWatchdogTimer=setInterval(()=>{
+      if(token!==streamAttemptToken||!current||current.id!==ch.id||document.hidden||navigator.onLine===false||tvIptvUserPaused||reconnectTimer)return;
+      const native=playbackPlayerMode==='native'&&nativeMedia3Active;
+      const v=document.getElementById('video');
+      if(!native&&(!v||v.seeking))return;
+      let t;
+      if(native){
+        try{t=Number(AbajNative.nativePositionMs())/1000}catch(e){return}
+      }else t=Number(v.currentTime);
+      if(!Number.isFinite(t))return;
+      if(tvWatchdogLastTime>=0){
+        if(Math.abs(t-tvWatchdogLastTime)<0.15){tvWatchdogStalls++;tvIptvProgressTicks=0}
+        else{
+          tvWatchdogStalls=0;
+          if(++tvIptvProgressTicks>=2)streamRetries=0;
+        }
+      }
+      tvWatchdogLastTime=t;
+      if(tvWatchdogStalls>=3){
+        if(native)tvSkipNativeRaceOnce=String(ch.id);
+        reportPlaybackMetric('stall',ch,{player:playbackPlayerMode,backup_index:tvDirectAttemptIndex});
+        scheduleReconnect(ch,true);
+      }
+    },3000);
+    return;
+  }
   stopTvWatchdog();
   scheduleAdjacentPrefetch(ch);
   const v=document.getElementById('video');
@@ -8588,6 +8638,7 @@ function tvInitialAbrEstimate(ch){
   return 1800000;
 }
 function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false){
+  if(standaloneTvIptv(ch)&&reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
   if(tvForceWebCinema&&ch&&String(ch.id||'').startsWith('cinema:')){
     setNativeMedia3Visible(false);
     try{if(window.AbajNative&&typeof AbajNative.nativeProbeStop==='function')AbajNative.nativeProbeStop()}catch(e){}
@@ -8628,7 +8679,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
           backup_index:tvDirectAttemptIndex
         });
       }
-      if(playbackPlayerMode!=='native')startTvWatchdog(ch);
+      if(playbackPlayerMode!=='native'||standaloneTvIptv(ch))startTvWatchdog(ch);
       if(!postStartTasksDone){
         postStartTasksDone=true;
         setTimeout(()=>{
@@ -8823,7 +8874,9 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
   const teamTvFast=tvIsTeamCloudChannel(ch);
   const isCinemaStream=String(ch.id||'').startsWith('cinema:')||
     !!(cinemaExternalChannel&&String(cinemaExternalChannel.id||'')===String(ch.id||''));
-  const nativeRace=!!(!isCinemaStream&&tvNativeRaceEligible(ch,src)&&window.AbajNative&&typeof AbajNative.nativeProbeStart==='function');
+  const skipNativeRace=standaloneTvIptv(ch)&&tvSkipNativeRaceOnce===String(ch.id);
+  if(skipNativeRace)tvSkipNativeRaceOnce='';
+  const nativeRace=!!(!skipNativeRace&&!isCinemaStream&&tvNativeRaceEligible(ch,src)&&window.AbajNative&&typeof AbajNative.nativeProbeStart==='function');
   if(nativeRace){
     nativeMedia3FirstFrameHandler=(elapsed,hasAudio)=>{
       if(attemptToken!==streamAttemptToken||!current||current.id!==ch.id)return;
@@ -8840,7 +8893,11 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
       }
       playbackPlayerMode='native';
       nativeMedia3FirstFrameHandler=null;
-      nativeMedia3ErrorHandler=null;
+      nativeMedia3ErrorHandler=standaloneTvIptv(ch)?()=>{
+        if(attemptToken!==streamAttemptToken||!current||current.id!==ch.id)return;
+        tvSkipNativeRaceOnce=String(ch.id);
+        scheduleReconnect(ch,true);
+      }:null;
       if(hls){try{hls.stopLoad()}catch(e){};try{hls.destroy()}catch(e){};hls=null}
       try{v.pause()}catch(e){}
       v.removeAttribute('src');
@@ -8903,10 +8960,11 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
       }
     }
 
-    armFirstFrameTimer(ch,preferBackup,attemptToken);
+    armFirstFrameTimer(ch,preferBackup,attemptToken,forceWebCinema);
     hls.on(Hls.Events.MANIFEST_PARSED,()=>{
       if(isCinemaPlaybackOpen())setTimeout(applySavedCinemaTracks,0);
-      streamRetries=0;
+      if(attemptToken!==streamAttemptToken)return;
+      if(!standaloneTvIptv(ch))streamRetries=0;
       updateQualityMenu();
       if(hls&&Array.isArray(hls.levels)){
         const target=tvPreferredQuality!=='auto'?parseInt(tvPreferredQuality,10):(nativeTv?tvChannelTargetHeight(ch):0);
@@ -8952,7 +9010,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
     if(Hls.Events.SUBTITLE_TRACK_SWITCH)hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH,()=>refreshCinemaTrackValues());
 
     hls.on(Hls.Events.ERROR,async(event,data)=>{
-      if(!data||!data.fatal)return;
+      if(attemptToken!==streamAttemptToken||!data||!data.fatal)return;
       if(isCinemaPlaybackOpen()){
         cinemaDiag('playback_error',{
           title:ch.name,
@@ -9030,6 +9088,10 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
         return;
       }
 
+      if(standaloneTvIptv(ch)&&tvPlaybackStable){
+        scheduleReconnect(ch,true);
+        return;
+      }
       if(nativeTv&&tvPlaybackStable){
         if(data.type===Hls.ErrorTypes.NETWORK_ERROR){
           try{hls.startLoad()}catch(e){}
@@ -9087,7 +9149,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
       scheduleReconnect(ch,true);
     });
   }else{
-    armFirstFrameTimer(ch,preferBackup,attemptToken);
+    armFirstFrameTimer(ch,preferBackup,attemptToken,forceWebCinema);
     if(ch.personal){
       fetch(src,{headers:auth,cache:'no-store'})
         .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()})
@@ -9098,7 +9160,8 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
       v.src=src;
       if(!(nativeTv&&!tvShouldUseHls(ch))){try{v.load()}catch(e){}}
       v.play().then(()=>{
-        streamRetries=0;
+        if(attemptToken!==streamAttemptToken)return;
+        if(!standaloneTvIptv(ch))streamRetries=0;
         if(!nativeTv){markFrameReady();return}
         let confirmed=false;
         const confirmPlayback=()=>{
@@ -9116,6 +9179,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
         v.addEventListener('canplay',confirmPlayback);
         setTimeout(confirmPlayback,120);
       }).catch((playErr)=>{
+        if(attemptToken!==streamAttemptToken)return;
         if(isCinemaPlaybackOpen()){
           const mediaCode=v&&v.error?String(v.error.code||''):'';
           cinemaDiag('playback_error',{
@@ -9146,6 +9210,29 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
 }
 
 function scheduleReconnect(ch,preferBackup=false){
+  if(!current||current.id!==ch.id)return;
+  if(standaloneTvIptv(ch)){
+    if(reconnectTimer||tvIptvUserPaused||document.hidden)return;
+    clearFirstFrameTimer();
+    stopTvWatchdog();
+    const token=streamAttemptToken;
+    const delay=Math.min(15000,1000*Math.pow(2,Math.min(4,streamRetries++)));
+    const err=document.getElementById('playerError');
+    if(err)err.textContent='Переподключение канала…';
+    reconnectTimer=setTimeout(()=>{
+      reconnectTimer=null;
+      if(token!==streamAttemptToken||!current||current.id!==ch.id||document.hidden||tvIptvUserPaused||navigator.onLine===false)return;
+      streamAttemptToken++;
+      recreateNativeTvVideo();
+      const urls=tvDirectUrls(ch);
+      if(preferBackup&&!ch.personal&&urls.length>1){
+        tvDirectAttemptChannel=String(ch.id);
+        tvDirectAttemptIndex=(tvDirectAttemptIndex+1)%Math.min(2,urls.length);
+      }
+      startStream(ch,preferBackup);
+    },delay);
+    return;
+  }
   clearFirstFrameTimer();
   const err=document.getElementById('playerError');
   if(reconnectTimer)return;
@@ -9451,7 +9538,18 @@ function toggleTvRail(force){
 function moveTvRail(delta){
   const rows=(filteredNow.length?filteredNow:channels).slice(0,120);
   if(!rows.length)return;
+  const previous=tvRailIndex;
   tvRailIndex=Math.max(0,Math.min(rows.length-1,tvRailIndex+delta));
+  if(window.ABAJ_STANDALONE&&nativeTv){
+    const rail=document.getElementById('channelRail');
+    const next=rail?.querySelector('[data-rail-index="'+tvRailIndex+'"]');
+    if(next){
+      if(previous!==tvRailIndex)rail.querySelector('.railItem.focused')?.classList.remove('focused');
+      next.classList.add('focused');
+      next.scrollIntoView({block:'nearest'});
+      return;
+    }
+  }
   renderRail();
 }
 function openTvRailFocused(){
@@ -9460,6 +9558,7 @@ function openTvRailFocused(){
   if(ch){toggleTvRail(false);openPlayer(ch.id)}
 }
 function closePlayer(){
+  if(window.ABAJ_STANDALONE&&nativeTv){cancelTvChannelStep();tvIptvUserPaused=false;tvSkipNativeRaceOnce=''}
 
   // Stop the independent mobile Media3 overlay when leaving cinema.
   if(!nativeTv&&window.AbajNative&&typeof AbajNative.mobileCinemaStop==='function'){
@@ -9556,7 +9655,28 @@ function tvTogglePlayerUi(){
   if(!nativeTv)return;
   showTvPlayerUi(true);
 }
+function cancelTvChannelStep(){
+  if(tvZapStepTimer)clearTimeout(tvZapStepTimer);
+  tvZapStepTimer=null;
+  tvZapStepOffset=0;
+}
 function queueTvChannelStep(delta){
+  if(window.ABAJ_STANDALONE&&nativeTv){
+    const rows=filteredNow.length?filteredNow:channels;
+    if(!rows.length)return;
+    tvZapStepOffset+=delta;
+    if(tvZapStepTimer)return;
+    tvZapStepTimer=setTimeout(()=>{
+      const list=filteredNow.length?filteredNow:channels;
+      const offset=tvZapStepOffset;
+      cancelTvChannelStep();
+      if(!list.length||!offset)return;
+      const base=Math.max(0,current?list.findIndex(x=>x.id===current.id):currentIndex);
+      const ch=list[(base+offset%list.length+list.length)%list.length];
+      if(ch&&(!current||current.id!==ch.id))openPlayer(ch.id);
+    },45);
+    return;
+  }
   const now=Date.now();
   if(now<tvChannelSwitchBusyUntil&&tvZapStepOffset===0)return;
   const rows=filteredNow.length?filteredNow:channels;
@@ -9664,6 +9784,23 @@ document.addEventListener('fullscreenchange',()=>{
 });
 
 function togglePlayerPlayback(){
+  if(standaloneTvIptv(current)){
+    tvIptvUserPaused=!tvIptvUserPaused;
+    const v=document.getElementById('video');
+    if(tvIptvUserPaused){
+      if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
+      if(nativeMedia3Active&&typeof window.AbajNative?.nativeProbePause==='function')AbajNative.nativeProbePause();
+      else v?.pause();
+    }else{
+      if(!tvWatchdogTimer){streamRetries=0;startStream(current)}
+      else if(nativeMedia3Active&&typeof window.AbajNative?.nativeProbeResume==='function')AbajNative.nativeProbeResume();
+      else v?.play().catch(()=>{});
+    }
+    tvWatchdogLastTime=-1;
+    tvWatchdogStalls=0;
+    updatePlayerPlaybackUi(!tvIptvUserPaused);
+    return;
+  }
   if(nativeMedia3Active&&window.AbajNative&&typeof AbajNative.nativeProbeToggle==='function'){
     try{AbajNative.nativeProbeToggle()}catch(e){}
     return;
