@@ -213,6 +213,9 @@ public class MainActivity extends Activity {
     private long nativeAdFrameEpoch=0L;
     private final java.util.concurrent.ExecutorService adFrameExecutor=Executors.newSingleThreadExecutor();
     private ExoPlayer nativeProbePlayer;
+    private volatile long nativeIptvLastFrameAt=0L;
+    private long nativeIptvWatchGeneration=0L;
+    private long lastStandaloneWebRecoveryAt=0L;
     private long nativeSeekGeneration=0L;
     private volatile long nativeProbeStartedAt=0L;
     private volatile String nativeProbeUrl="";
@@ -1748,7 +1751,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void nativeProbeStop(){
             if(!isTv)return;
-            runOnUiThread(()->stopNativeProbe(false));
+            runOnUiThread(()->stopNativeProbe(BuildConfig.STANDALONE_BUILD&&!nativeCinemaPlayback));
+        }
+        @JavascriptInterface public void watchIptvFrames(int token){
+            if(!isTv||!BuildConfig.STANDALONE_BUILD)return;
+            runOnUiThread(()->startStandaloneIptvFrameWatch(token));
         }
         @JavascriptInterface public void nativeProbePause(){
             if(!isTv)return;
@@ -2702,6 +2709,11 @@ public class MainActivity extends Activity {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build();
         nativeProbePlayer=new ExoPlayer.Builder(this).setLoadControl(loadControl).build();
+        if(BuildConfig.STANDALONE_BUILD){
+            nativeProbePlayer.setVideoFrameMetadataListener((presentationTimeUs,releaseTimeNs,format,mediaFormat)->{
+                nativeIptvLastFrameAt=android.os.SystemClock.elapsedRealtime();
+            });
+        }
         nativeProbePlayer.setAudioAttributes(
             new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -2949,7 +2961,38 @@ public class MainActivity extends Activity {
             nativeProbeStartedAt=0L;
         }
     }
+    private void startStandaloneIptvFrameWatch(final int token){
+        if(nativeProbePlayer==null||nativeCinemaPlayback)return;
+        final ExoPlayer player=nativeProbePlayer;
+        final long generation=++nativeIptvWatchGeneration;
+        nativeIptvLastFrameAt=android.os.SystemClock.elapsedRealtime();
+        updateHandler.postDelayed(new Runnable(){
+            private long stableSince=0L;
+            private boolean healthySent=false;
+            @Override public void run(){
+                if(generation!=nativeIptvWatchGeneration||player!=nativeProbePlayer||nativeCinemaPlayback||isFinishing())return;
+                long now=android.os.SystemClock.elapsedRealtime();
+                if(!activityResumed||!player.getPlayWhenReady()){
+                    nativeIptvLastFrameAt=now;
+                    stableSince=0L;
+                }else if(now-nativeIptvLastFrameAt>=9000L){
+                    Log.w("AbajTVNativeProbe","IPTV decoder frame timeout");
+                    stopNativeProbe(true);
+                    if(webView!=null)webView.evaluateJavascript("window.nativeIptvDecoderStalled&&window.nativeIptvDecoderStalled("+token+")",null);
+                    return;
+                }else if(now-nativeIptvLastFrameAt<2500L){
+                    if(stableSince==0L)stableSince=now;
+                    if(!healthySent&&now-stableSince>=6000L){
+                        healthySent=true;
+                        if(webView!=null)webView.evaluateJavascript("window.nativeIptvDecoderHealthy&&window.nativeIptvDecoderHealthy("+token+")",null);
+                    }
+                }else stableSince=0L;
+                updateHandler.postDelayed(this,2000L);
+            }
+        },2000L);
+    }
     private void stopNativeProbe(boolean release){
+        nativeIptvWatchGeneration++;
         nativeSeekGeneration++;
         nativeCinemaPlayback=false;
         nativeAdFrameEpoch++;
@@ -2968,12 +3011,24 @@ public class MainActivity extends Activity {
     }
 
     private void startTvHangWatchdog(){
-        if(!isTv||BuildConfig.STANDALONE_BUILD)return;
+        if(!isTv)return;
         lastWebHeartbeatAt=System.currentTimeMillis();
         tvWatchdogExecutor.scheduleAtFixedRate(()->{
             if(!activityResumed||webView==null)return;
             long now=System.currentTimeMillis();
             long stale=now-lastWebHeartbeatAt;
+            if(BuildConfig.STANDALONE_BUILD){
+                if(stale>=30000L&&!tvRecoveryQueued&&now-lastStandaloneWebRecoveryAt>=90000L){
+                    tvRecoveryQueued=true;
+                    lastStandaloneWebRecoveryAt=now;
+                    runOnUiThread(()->{
+                        if(!activityResumed||isFinishing()||webView==null||System.currentTimeMillis()-lastWebHeartbeatAt<30000L){tvRecoveryQueued=false;return;}
+                        try{stopNativeProbe(true);webView.stopLoading();loadOrAuthorize();}catch(Exception ignored){}
+                        finally{tvRecoveryQueued=false;}
+                    });
+                }
+                return;
+            }
             if(stale>=12000L&&!tvRecoveryQueued){
                 tvRecoveryQueued=true;
                 tvRecoveryStartedAt=now;
