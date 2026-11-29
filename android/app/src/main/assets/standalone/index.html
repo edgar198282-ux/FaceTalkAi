@@ -8657,9 +8657,10 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
   if(wrap)wrap.classList.remove('playing','frameReady');
   let postStartTasksDone=false;
   const markFrameReady=(nativeReady=false)=>{
-    if(attemptToken!==streamAttemptToken)return;
+    const stale=()=>attemptToken!==streamAttemptToken||(standaloneTvIptv(ch)&&(!!reconnectTimer||(!nativeReady&&playbackPlayerMode==='native')));
+    if(stale())return;
     const reveal=()=>{
-      if(attemptToken!==streamAttemptToken)return;
+      if(stale())return;
       clearFirstFrameTimer();
       tvPlaybackStable=true;
       if(nativeReady)setNativeMedia3Visible(true);
@@ -8879,7 +8880,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
   const nativeRace=!!(!skipNativeRace&&!isCinemaStream&&tvNativeRaceEligible(ch,src)&&window.AbajNative&&typeof AbajNative.nativeProbeStart==='function');
   if(nativeRace){
     nativeMedia3FirstFrameHandler=(elapsed,hasAudio)=>{
-      if(attemptToken!==streamAttemptToken||!current||current.id!==ch.id)return;
+      if(attemptToken!==streamAttemptToken||!current||current.id!==ch.id||(standaloneTvIptv(ch)&&reconnectTimer))return;
       if(hasAudio===false){
         // Native Media3 rendered video but has no supported audio track on this TV.
         // Keep HLS.js alive and abandon only the native race candidate.
@@ -9010,7 +9011,7 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
     if(Hls.Events.SUBTITLE_TRACK_SWITCH)hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH,()=>refreshCinemaTrackValues());
 
     hls.on(Hls.Events.ERROR,async(event,data)=>{
-      if(attemptToken!==streamAttemptToken||!data||!data.fatal)return;
+      if(attemptToken!==streamAttemptToken||!data||!data.fatal||(standaloneTvIptv(ch)&&(reconnectTimer||playbackPlayerMode==='native')))return;
       if(isCinemaPlaybackOpen()){
         cinemaDiag('playback_error',{
           title:ch.name,
@@ -9131,6 +9132,10 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
           startStream(ch,false,false);
           return;
         }
+      }
+      if(standaloneTvIptv(ch)){
+        scheduleReconnect(ch,true);
+        return;
       }
       if(data.type===Hls.ErrorTypes.NETWORK_ERROR && streamRetries<3){
         streamRetries++;
