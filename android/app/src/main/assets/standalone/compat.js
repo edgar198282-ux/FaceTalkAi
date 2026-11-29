@@ -15,7 +15,7 @@ const nativeRequest=(url,method='GET',body='')=>new Promise((resolve,reject)=>{
  pending.set(id,{resolve,reject,timer});
  try{bridge.request(id,url,method,body)}catch(e){pending.delete(id);clearTimeout(timer);reject(e)}
 });
-window.__abajStandaloneResponse=(id,status,body)=>{const x=pending.get(id);if(!x)return;pending.delete(id);clearTimeout(x.timer);if(status>=200&&status<300)x.resolve(body);else x.reject(Error('Источник: '+String(body).slice(0,160)))};
+window.__abajStandaloneResponse=(id,status,body)=>{const x=pending.get(id);if(!x)return;pending.delete(id);clearTimeout(x.timer);if(status>=200&&status<300)x.resolve(body);else{const error=Error('Источник: '+String(body).slice(0,160));error.status=Number(status);try{error.code=JSON.parse(body)?.error}catch(e){}x.reject(error)}};
 function parseM3U(raw,name='TV',id='free',country='AM'){
  const arr=[];let meta={};
  for(const line0 of String(raw||'').replace(/\r/g,'').split('\n')){
@@ -289,30 +289,84 @@ const kpBase='https://api.service-kp.com';
 // For distributed production builds request a dedicated client from KinoPub.
 const kpBundledClient={client_id:"xbmc",client_secret:"cgg3gtifu46urtfp2zp1nqtba0k2ezxh"};
 const kpClient=()=>{const configured=read('kino-client',null);return configured?.client_id&&configured?.client_secret?configured:kpBundledClient};
-async function kp(path,params={},method='GET'){
+let kpAuthGeneration=0;
+let kpRefreshPending=null;
+function kpTokenRecord(result,previous={}){
+ const seconds=Number(result.expires_in);
+ return {access_token:result.access_token,refresh_token:result.refresh_token||previous.refresh_token||'',
+  expires_at:Number.isFinite(seconds)&&seconds>0?Date.now()+seconds*1000:0};
+}
+function kpSameSession(t,current){
+ return !!t.access_token&&t.access_token===current.access_token&&String(t.refresh_token||'')===String(current.refresh_token||'');
+}
+function kpErrorCode(e){return String(e?.code||'').toLowerCase()}
+function kpInvalidAccess(e){return e?.status===401||['invalid_token','expired_token','token_expired'].includes(kpErrorCode(e))}
+function kpInvalidRefresh(e){return ['invalid_grant','invalid_refresh','invalid_refresh_token','invalid_token'].includes(kpErrorCode(e))}
+async function kpRaw(path,params={},method='GET'){
  const u=kpBase+path+'?'+new URLSearchParams(params).toString();
  const raw=await nativeRequest(u,method,'');
- const o=JSON.parse(raw);if(o.error)throw Error(o.error_description||o.error);return o;
+ const o=JSON.parse(raw);
+ if(o.error){const e=Error(o.error_description||o.error);e.code=o.error;throw e}
+ return o;
 }
-async function access(){
- let t=read('kino-token',{});
+async function kp(path,params={},method='GET'){
+ const generation=kpAuthGeneration;
+ try{return await kpRaw(path,params,method)}
+ catch(e){
+  if(!params.access_token||!path.startsWith('/v1/')||!kpInvalidAccess(e)||generation!==kpAuthGeneration)throw e;
+  const token=await access(true,params.access_token);
+  if(generation!==kpAuthGeneration)throw Error('Сессия KinoPub изменилась');
+  return kpRaw(path,{...params,access_token:token},method);
+ }
+}
+async function access(force=false,failedToken=''){
+ const t=read('kino-token',{});
  if(!t.access_token)throw Error('KinoPub не подключён');
- if(t.expires_at&&Date.now()>t.expires_at-90000&&t.refresh_token){
-  let r;
+ const generation=kpAuthGeneration;
+ if(kpRefreshPending&&kpRefreshPending.generation===generation)return kpRefreshPending.promise;
+ if(force&&failedToken&&failedToken!==t.access_token)return t.access_token;
+ const expires=Number(t.expires_at)||0;
+ if(!force&&(!expires||Date.now()<expires-90000))return t.access_token;
+ if(!t.refresh_token){
+  if(force)throw Error('KinoPub требует повторного входа');
+  return t.access_token;
+ }
+ const pending={generation,promise:null};
+ kpRefreshPending=pending;
+ pending.promise=(async()=>{
   try{
-   r=await kp('/oauth2/token',{grant_type:'refresh_token',...kpClient(),refresh_token:t.refresh_token},'POST');
+   const r=await kpRaw('/oauth2/token',{grant_type:'refresh_token',...kpClient(),refresh_token:t.refresh_token},'POST');
+   if(generation!==kpAuthGeneration)throw Error('Сессия KinoPub изменилась');
+   const latest=read('kino-token',{});
+   if(!kpSameSession(t,latest)){
+    if(latest.access_token)return latest.access_token;
+    throw Error('KinoPub не подключён');
+   }
+   if(!r.access_token)throw Error('KinoPub не вернул обновлённый токен');
+   const next=kpTokenRecord(r,t);
+   save('kino-token',next);
+   return next.access_token;
   }catch(e){
-   if(/invalid_refresh|invalid_grant|invalid_token/i.test(String(e.message||e))){
-    save('kino-token',{});
+   if(generation!==kpAuthGeneration)throw Error('Сессия KinoPub изменилась');
+   const latest=read('kino-token',{});
+   if(!kpSameSession(t,latest)){
+    if(latest.access_token)return latest.access_token;
+    throw e;
+   }
+   if(kpInvalidRefresh(e)){
+    kpAuthGeneration++;
+    localStorage.removeItem(key('kino-token'));
     kpStandaloneOverviewCache=null;
     if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('abaj-kino-auth-expired'));
     throw Error('Сессия KinoPub истекла. Войдите в KinoPub заново.');
    }
+   if(!force&&expires>Date.now())return t.access_token;
    throw e;
+  }finally{
+   if(kpRefreshPending===pending)kpRefreshPending=null;
   }
-  if(r.access_token){t={access_token:r.access_token,refresh_token:r.refresh_token||t.refresh_token,expires_at:Date.now()+Number(r.expires_in||3600)*1000};save('kino-token',t)}
- }
- return t.access_token;
+ })();
+ return pending.promise;
 }
 let kpStandaloneOverviewCache=null;
 let kpStandaloneOverviewPending=null;
@@ -369,7 +423,7 @@ async function kpStandaloneStatus(){
    subscription_active:typeof sub.active==='boolean'?sub.active:null,
    verification_uri:'https://kino.pub/device'});
  }catch(e){
-  return reply({ok:true,authenticated:true,pending:false,owner:false,
+  return reply({ok:true,authenticated:cinemaStatus(),pending:false,owner:false,
    subscription_days:null,subscription_active:null,verification_uri:'https://kino.pub/device'});
  }
 }
@@ -1409,9 +1463,8 @@ function settings(){
    const result=await kp('/oauth2/device',{grant_type:'device_token',...config,code:kpPending.code},'POST');
    if(generation!==kpGeneration)return;
    if(result.access_token){
-    const token={access_token:result.access_token,refresh_token:result.refresh_token||'',
-     expires_at:Date.now()+Number(result.expires_in||3600)*1000};
-    try{save('kino-token',token)}catch(e){stopKpPoll();kpStatus.textContent='Не удалось сохранить вход KinoPub';return}
+    const token=kpTokenRecord(result);
+    try{save('kino-token',token);kpAuthGeneration++;kpStandaloneOverviewCache=null}catch(e){stopKpPoll();kpStatus.textContent='Не удалось сохранить вход KinoPub';return}
     stopKpPoll();
     paintKp();
     try{window.loadGlobalCinemaSource?.()}catch(e){}
@@ -1462,6 +1515,8 @@ function settings(){
  };
  kpDisconnect.onclick=()=>{
   stopKpPoll();
+  kpAuthGeneration++;
+  kpStandaloneOverviewCache=null;
   localStorage.removeItem(key('kino-token'));
   // Never show a previous KinoPub account's library to someone who signs in later.
   invalidateKpCache();
