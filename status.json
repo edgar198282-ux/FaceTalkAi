@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-07T08:09:22+00:00",
-  "unique_channels": 15275,
+  "updated_at_utc": "2026-12-08T01:59:00+00:00",
+  "unique_channels": 15324,
   "official_channels": 24,
   "public_sources": 86,
   "successful_sources": 85,
@@ -321,85 +321,85 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/general.m3u",
-      "parsed": 2850,
-      "new": 2798
+      "parsed": 2836,
+      "new": 2784
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/movies.m3u",
-      "parsed": 766,
-      "new": 763
+      "parsed": 738,
+      "new": 735
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/series.m3u",
-      "parsed": 473,
-      "new": 402
+      "parsed": 463,
+      "new": 393
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/kids.m3u",
-      "parsed": 456,
-      "new": 449
+      "parsed": 450,
+      "new": 443
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/education.m3u",
-      "parsed": 208,
-      "new": 196
+      "parsed": 209,
+      "new": 197
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/science.m3u",
-      "parsed": 22,
-      "new": 16
+      "parsed": 21,
+      "new": 15
     },
     {
       "country": "HQ",
       "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
       "parsed": 2181,
-      "new": 1840
+      "new": 1846
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/news.m3u",
-      "parsed": 1072,
+      "parsed": 1071,
       "new": 956
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/sports.m3u",
-      "parsed": 529,
-      "new": 496
+      "parsed": 514,
+      "new": 483
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u",
-      "parsed": 248,
-      "new": 225
+      "parsed": 241,
+      "new": 218
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
-      "parsed": 786,
-      "new": 719
+      "parsed": 777,
+      "new": 710
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
-      "parsed": 919,
-      "new": 823
+      "parsed": 900,
+      "new": 806
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/best.m3u",
-      "parsed": 10528,
-      "new": 3809
+      "parsed": 10584,
+      "new": 3950
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/online.m3u",
-      "parsed": 8779,
+      "parsed": 8834,
       "new": 0
     },
     {
@@ -412,36 +412,36 @@
       "country": "RU",
       "url": "https://raw.githubusercontent.com/denxvofficial/IPTV/main/iptv.m3u",
       "parsed": 842,
-      "new": 412
+      "new": 411
     },
     {
       "country": "RU",
       "url": "https://dearbulut.github.io/iptv/playlists/country/ru.m3u",
-      "parsed": 476,
+      "parsed": 506,
       "new": 0
     },
     {
       "country": "RU",
       "url": "https://iptv-org.github.io/iptv/languages/rus.m3u",
-      "parsed": 697,
-      "new": 51
+      "parsed": 616,
+      "new": 31
     },
     {
       "country": "AM",
       "url": "https://iptv-org.github.io/iptv/countries/am.m3u",
-      "parsed": 10,
+      "parsed": 4,
       "new": 0
     },
     {
       "country": "AM",
       "url": "https://iptv-org.github.io/iptv/languages/hye.m3u",
-      "parsed": 15,
+      "parsed": 9,
       "new": 0
     },
     {
       "country": "AM",
       "url": "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/am.m3u",
-      "parsed": 15,
+      "parsed": 9,
       "new": 2
     },
     {
@@ -459,20 +459,20 @@
     {
       "country": "RU",
       "url": "https://iptv-org.github.io/iptv/countries/ru.m3u",
-      "parsed": 522,
-      "new": 0
+      "parsed": 465,
+      "new": 1
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
-      "parsed": 795,
-      "new": 277
+      "parsed": 826,
+      "new": 300
     },
     {
       "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
       "parsed": 655,
-      "new": 578
+      "new": 580
     },
     {
       "country": "RU",
@@ -489,7 +489,7 @@
     {
       "country": "UA",
       "url": "https://iptv-org.github.io/iptv/countries/ua.m3u",
-      "parsed": 220,
+      "parsed": 154,
       "new": 2
     },
     {
