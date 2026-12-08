@@ -176,8 +176,122 @@ function iptvSnapshotSave(snapshot){
   };
  }catch(e){}
 }
+const IPTV_HEALTH_PASS_MS=8*60*60*1000;
+const IPTV_HEALTH_FAIL_MS=2*60*60*1000;
+const IPTV_HEALTH_KEY='builtin-iptv-health-v1';
+const canProbeBuiltinIptv=typeof bridge?.probeBuiltinIptv==='function';
+const iptvHealthData=new Map();
+const iptvHealthPending=new Map();
+let iptvHealthSeq=0,iptvHealthTimer=null,iptvHealthUpdating=false,iptvHealthPaint=null;
+let iptvHealthHasCandidates=true,iptvHealthViewDirty=false,iptvHealthProbeCountry='RU';
+if(canProbeBuiltinIptv){
+ const saved=read(IPTV_HEALTH_KEY,[]);
+ if(Array.isArray(saved))for(const row of saved.slice(-1400)){
+  if(Array.isArray(row)&&URL_OK(row[0])&&typeof row[1]?.ok==='boolean'&&
+    Number.isFinite(row[1].at)&&row[1].at<=Date.now()&&Date.now()-row[1].at<IPTV_HEALTH_PASS_MS)
+   iptvHealthData.set(row[0],row[1]);
+ }
+}
+function iptvHealthValid(info,now=Date.now()){
+ return !!info&&(now-info.at)<(info.ok?IPTV_HEALTH_PASS_MS:IPTV_HEALTH_FAIL_MS);
+}
+function builtinHealthUrls(row){
+ return [...new Set([row.url,...(row.backups||[])])].filter(URL_OK);
+}
+function verifiedBuiltinRows(rows,now=Date.now()){
+ if(!canProbeBuiltinIptv)return rows;
+ return rows.flatMap(row=>{
+  const working=builtinHealthUrls(row).filter(url=>{
+   const info=iptvHealthData.get(url);
+   return info?.ok&&iptvHealthValid(info,now);
+  });
+  return working.length?[{...row,url:working[0],backups:working.slice(1),backup_count:working.length-1}]:[];
+ });
+}
+window.__abajBuiltinHealthResult=(id,ok)=>{
+ const pending=iptvHealthPending.get(id);
+ if(!pending)return;
+ iptvHealthPending.delete(id);
+ clearTimeout(pending.timer);
+ pending.finish(ok===true);
+};
+function probeBuiltinIptv(url){
+ return new Promise(finish=>{
+  const id='health'+(++iptvHealthSeq);
+  const timer=setTimeout(()=>window.__abajBuiltinHealthResult(id,false),15000);
+  iptvHealthPending.set(id,{finish,timer});
+  try{bridge.probeBuiltinIptv(id,url)}catch(e){window.__abajBuiltinHealthResult(id,false)}
+ });
+}
+function builtinBrowseBusy(){
+ return document.visibilityState==='hidden'||document.getElementById('playerView')?.classList?.contains('open')||
+  (typeof navigator!=='undefined'&&navigator.onLine===false);
+}
+function publishBuiltinHealth(){
+ iptvHealthViewDirty=true;
+ if(iptvHealthPaint)return;
+ iptvHealthPaint=setTimeout(()=>{
+  iptvHealthPaint=null;
+  try{save(IPTV_HEALTH_KEY,[...iptvHealthData].slice(-1400))}catch(e){}
+  if(builtinBrowseBusy())return;
+  iptvHealthViewDirty=false;
+  window.abajStandaloneRefreshRows?.();
+  if(typeof window.load==='function')Promise.resolve(window.load()).catch(()=>{});
+ },3500);
+}
+function queueBuiltinIptvHealth(delay=400){
+ if(!canProbeBuiltinIptv||iptvHealthUpdating||iptvHealthTimer)return;
+ iptvHealthTimer=setTimeout(runBuiltinIptvHealth,delay);
+}
+async function runBuiltinIptvHealth(){
+ iptvHealthTimer=null;
+ if(!builtinIptvData?.items||iptvHealthUpdating)return;
+ if(builtinBrowseBusy()){queueBuiltinIptvHealth(15000);return;}
+ const now=Date.now();
+ const candidates=builtinIptvData.items;
+ let url='',country='';
+ // Seed channels arrive first. If a primary fails, try the next URL before
+ // adding that station; already confirmed stations need no redundant probe.
+ for(const desired of (iptvHealthProbeCountry==='AM'?['RU','AM']:['AM','RU'])){
+  for(const row of candidates){
+   if(row.country!==desired)continue;
+   const urls=builtinHealthUrls(row);
+   if(urls.some(u=>iptvHealthData.get(u)?.ok&&iptvHealthValid(iptvHealthData.get(u),now)))continue;
+   url=urls.find(u=>!iptvHealthValid(iptvHealthData.get(u),now))||'';
+   if(url){country=desired;break;}
+  }
+  if(url)break;
+ }
+ if(!url){
+  if(iptvHealthHasCandidates){iptvHealthHasCandidates=false;publishBuiltinHealth();}
+  queueBuiltinIptvHealth(90000);return;
+ }
+ iptvHealthHasCandidates=true;
+ iptvHealthProbeCountry=country;
+ iptvHealthUpdating=true;
+ try{
+  const ok=await probeBuiltinIptv(url);
+  if(iptvHealthData.size>=1400&&!iptvHealthData.has(url))iptvHealthData.delete(iptvHealthData.keys().next().value);
+  iptvHealthData.delete(url);
+  iptvHealthData.set(url,{ok,at:Date.now()});
+  if(ok)publishBuiltinHealth();
+ }finally{
+  iptvHealthUpdating=false;
+  queueBuiltinIptvHealth(800);
+ }
+}
+window.abajStandaloneBuiltinCheckPending=()=>canProbeBuiltinIptv&&iptvHealthHasCandidates;
+window.abajStandaloneRefreshHealthView=()=>{
+ if(canProbeBuiltinIptv&&iptvHealthViewDirty)publishBuiltinHealth();
+};
+window.abajStandaloneBuiltinSourceFailed=url=>{
+ if(!canProbeBuiltinIptv||!iptvHealthData.get(url)?.ok)return;
+ iptvHealthData.set(url,{ok:false,at:Date.now()});
+ publishBuiltinHealth();
+ queueBuiltinIptvHealth();
+};
 window.abajStandaloneIptvState=()=>({
- count:builtinIptvData?.items?.length||builtinIptvSeed.length,
+ count:verifiedBuiltinRows(builtinIptvData?.items||builtinIptvSeed).length,
  sources:BUILTIN_IPTV_SOURCES.length,
  updatedAt:builtinIptvData?.at||0,
  updating:!!builtinIptvRefresh
@@ -191,6 +305,8 @@ function iptvPublish(items,isFinal,successful){
  const list=mergeBuiltinIptv([...builtinIptvSeed,...items.map(row=>({...row,fresh:true})),...(!complete?previous:[])]);
  builtinIptvData={items:list,at:isFinal?Date.now():0,partial:!complete};
  if(isFinal)iptvSnapshotSave(builtinIptvData);
+ iptvHealthHasCandidates=true;
+ queueBuiltinIptvHealth();
  window.abajStandaloneRefreshRows?.();
  if(isFinal||prev<=builtinIptvSeed.length){
   if(iptvNotifyTimer)clearTimeout(iptvNotifyTimer);
@@ -242,7 +358,8 @@ const freeList=async()=>{
  return builtinIptvData.items;
 };
 window.abajStandaloneGetIptvChannels=async()=>{
- const rows=await freeList();
+ const rows=verifiedBuiltinRows(await freeList());
+ queueBuiltinIptvHealth();
  channelCache=rows;
  return rows;
 };
@@ -1168,7 +1285,10 @@ async function api(path,opts){
  if(p==='/api/iptv/edem/channels'){const data=await customList();channelCache.push(...data.channels);return reply(data)}
  if(p==='/api/iptv/edem/status'){const active=sources().length>0;return reply({active,configured:active,days_left:null,device_limit:0,device_count:1,payment:{status:'paid'}})}
  if(p==='/api/iptv/play'||p==='/api/iptv/edem/play')return reply({url:getItemUrl(q.get('id'))});
- if(p==='/api/iptv/refresh'){refreshBuiltinIptv(true).catch(()=>{});playlistCache.clear();return reply({ok:true})}
+ if(p==='/api/iptv/refresh'){
+  if(canProbeBuiltinIptv){iptvHealthHasCandidates=true;for(const [url,info] of iptvHealthData)if(!info.ok)iptvHealthData.delete(url);queueBuiltinIptvHealth();}
+  refreshBuiltinIptv(true).catch(()=>{});playlistCache.clear();return reply({ok:true})
+ }
  if(p==='/api/cinema/source-state')return reply({source:'kinopub',cinema_enabled:true,playback_allowed:true});
  if(p==='/api/kinopub/status')return kpStandaloneStatus();
  if(p==='/api/kinopub/catalog'||p==='/api/kinopub/section')return kpLoadSection(q,p.endsWith('/catalog'));

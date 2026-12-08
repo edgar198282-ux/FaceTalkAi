@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const script=fs.readFileSync('app/src/main/assets/standalone/compat.js','utf8');
 function setup(options={}){
- const elements=new Map(),handlers={},storage=new Map();
+ const elements=new Map(),handlers={},storage=new Map(options.storageEntries||[]);
  const localStorage={
   get length(){return storage.size},
   key(i){return [...storage.keys()][i]??null},
@@ -50,6 +50,9 @@ function setup(options={}){
    const raw=samples.has(url)?samples.get(url):(samples.has(parsed.pathname)?samples.get(parsed.pathname):samples.get(grant));
    win.__abajStandaloneResponse(id,raw===undefined?404:200,raw??'Not found');
   }}
+ };
+ if(typeof options.probe==='function')win.StandaloneNetwork.probeBuiltinIptv=(id,url)=>{
+   win.__abajBuiltinHealthResult(id,options.probe(url));
  };
  vm.runInNewContext(script,{window:win,indexedDB:options.indexedDB,document,localStorage,Response,URL,URLSearchParams,console,setTimeout:fakeSetTimeout,clearTimeout:fakeClearTimeout,Date,Math,Promise,Error},{filename:'compat.js'});
  handlers.DOMContentLoaded();
@@ -634,4 +637,44 @@ test('Armenian HLS selects Media3 once and sends decoder failure to the bounded 
  nativeMedia3ErrorHandler();
  `,{events});
  assert.deepEqual(events,['media3','frame','queued']);
+});
+
+test('Android feed hides unchecked channels and promotes a stream only after a successful check',async()=>{
+ const seen=[];
+ const x=setup({probe:url=>{seen.push(url);return seen.length===1}});
+ assert.equal((await x.win.abajStandaloneGetIptvChannels()).length,0);
+ const step=x.scheduled.find(job=>job.active&&job.ms===400);
+ assert.ok(step);
+ step.active=false;
+ await step.fn();
+ const rows=await x.win.abajStandaloneGetIptvChannels();
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].url,seen[0]);
+ assert.equal(rows[0].country,'AM');
+ x.win.abajStandaloneBuiltinSourceFailed(rows[0].url);
+ assert.equal((await x.win.abajStandaloneGetIptvChannels()).length,0);
+});
+test('a recent confirmed backup replaces an unverified primary; expired successes stay hidden',async()=>{
+ const time=Date.now();
+ const active='https://stream.test/good-backup.m3u8',old='https://stream.test/expired.m3u8';
+ const history=JSON.stringify([[active,{ok:true,at:time-60000}],[old,{ok:true,at:time-9*60*60*1000}]]);
+ const x=setup({probe:()=>false,storageEntries:[['abaj-standalone-builtin-iptv-health-v1',history]],
+  indexedDB:snapshotDatabase({at:time,items:[
+   {name:'Backup works',country:'AM',status:'ONLINE',url:'https://stream.test/primary.m3u8',backups:[active]},
+   {name:'Expired',country:'RU',status:'ONLINE',url:old}
+  ]})});
+ const rows=await x.win.abajStandaloneGetIptvChannels();
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].name,'Backup works');
+ assert.equal(rows[0].url,active);
+ assert.equal(rows[0].backup_count,0);
+});
+test('the stricter built-in gate does not remove personal M3U records',async()=>{
+ const listUrl='https://stream.test/personal.m3u';
+ const x=setup({probe:()=>false,storageEntries:[['abaj-standalone-playlists',JSON.stringify([{id:'p',name:'My list',url:listUrl}])]]});
+ x.samples.set(listUrl,'#EXTM3U\n#EXTINF:-1,My personal channel\nhttps://stream.test/personal.m3u8');
+ assert.equal((await x.win.abajStandaloneGetIptvChannels()).length,0);
+ const response=await x.win.fetch('/api/iptv/edem/channels');
+ const data=await response.json();
+ assert.ok(data.channels.some(ch=>ch.name==='My personal channel'&&ch.personal));
 });

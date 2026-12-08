@@ -6338,7 +6338,12 @@ async function load(){
           buildQuickCats(groups);
           applyTvBrowseUi();
           const status=document.getElementById('status');
-          if(status)status.textContent='IPTV: '+channels.filter(x=>!x.personal).length+' · M3U: '+channels.filter(x=>x.personal).length;
+          if(status){
+            const count=channels.filter(x=>!x.personal).length;
+            const checking=!count&&window.abajStandaloneBuiltinCheckPending?.();
+            const labels={ru:'Проверяю каналы…',hy:'Ալիքները ստուգվում են…',en:'Checking channels…'};
+            status.textContent=(checking?(labels[appLang]||labels.ru):'IPTV: '+count)+' · M3U: '+channels.filter(x=>x.personal).length;
+          }
           render();
           window.__abajStandaloneLoading=false;
           console.info('ABAJ IPTV render',JSON.stringify({catalog:channels.length,filtered:filteredNow.length,cards:document.querySelectorAll('#list .channel').length,source:sourceFilter,mode:modeFilter}));
@@ -9263,6 +9268,8 @@ function scheduleReconnect(ch,preferBackup=false){
     const token=streamAttemptToken;
     const err=document.getElementById('playerError');
     const urls=tvDirectUrls(ch);
+    if(!ch.personal&&typeof window!=='undefined')
+      window.abajStandaloneBuiltinSourceFailed?.(urls[tvDirectAttemptIndex]);
     const lastIndex=Math.min(STANDALONE_IPTV_SOURCE_LIMIT,urls.length)-1;
     const nextIndex=preferBackup?tvDirectAttemptIndex+1:tvDirectAttemptIndex;
     const canRetry=streamRetries<STANDALONE_IPTV_RETRY_LIMIT&&nextIndex<=lastIndex;
@@ -9652,6 +9659,7 @@ function closePlayer(){
   const closingCinemaExternal=!!(cinemaExternalChannel&&closingId===cinemaExternalChannel.id);
   const playerView=document.getElementById('playerView');
   playerView.classList.remove('open');
+  if(window.ABAJ_STANDALONE)window.abajStandaloneRefreshHealthView?.();
   releasePlayerLandscape();
   playerView.classList.remove('tvFullscreen');
   playerView.classList.remove('appFullscreen');

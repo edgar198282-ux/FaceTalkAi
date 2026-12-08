@@ -22,6 +22,26 @@ public final class StandaloneNetworkBridge {
     }
     @JavascriptInterface
     public boolean isTvDevice() { return tv; }
+    private final java.util.concurrent.atomic.AtomicBoolean healthBusy=new java.util.concurrent.atomic.AtomicBoolean();
+    @JavascriptInterface
+    public void probeBuiltinIptv(String id,String url) {
+        if(id==null||!id.matches("health[0-9]{1,12}")||url==null||url.length()>2200)return;
+        if(!healthBusy.compareAndSet(false,true)){sendHealth(id,false);return;}
+        new Thread(()->{
+            boolean ok=false;
+            try{ok=StandaloneStreamHealth.check(url);}
+            finally{healthBusy.set(false);sendHealth(id,ok);}
+        },"abaj-iptv-health").start();
+    }
+    private void sendHealth(String id,boolean ok){
+        activity.runOnUiThread(()->{
+            if(activity.isFinishing()||!webView.isAttachedToWindow())return;
+            final String page=webView.getUrl();
+            if(page==null||!page.startsWith("file:///android_asset/standalone/"))return;
+            webView.evaluateJavascript("window.__abajBuiltinHealthResult&&window.__abajBuiltinHealthResult("+
+                    JSONObject.quote(id)+","+ok+");",null);
+        });
+    }
     @JavascriptInterface
     public void request(String requestId, String rawUrl, String method, String body) {
         if (requestId == null || !requestId.matches("[a-zA-Z0-9_-]{1,64}")) return;
