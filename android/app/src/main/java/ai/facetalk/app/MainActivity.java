@@ -94,7 +94,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
-    private static long standaloneRendererRecoveryAt=-1L;
     private static final class ChunkedRangeDataSourceFactory implements DataSource.Factory {
         private final DataSource.Factory upstreamFactory;
         private final long chunkBytes;
@@ -2572,13 +2571,11 @@ public class MainActivity extends Activity {
                 view.destroy();
                 stopNativeProbe(true);
                 stopMobileCinema();
-                final long now=android.os.SystemClock.elapsedRealtime();
-                if(!isFinishing()&&(standaloneRendererRecoveryAt<0L||now-standaloneRendererRecoveryAt>=60000L)){
-                    standaloneRendererRecoveryAt=now;
-                    recreate();
-                }else if(!isFinishing()){
+                // Keep the app open. Do not recreate the activity automatically
+                // after renderer death or re-enter the same failing decoder.
+                if(!isFinishing()){
                     TextView notice=new TextView(MainActivity.this);
-                    notice.setText("Видеоплеер остановился. Нажмите OK, чтобы открыть приложение снова.");
+                    notice.setText("Видеоплеер остановился. Нажмите OK, чтобы вернуться в меню.");
                     notice.setTextColor(Color.WHITE);
                     notice.setBackgroundColor(Color.BLACK);
                     notice.setGravity(Gravity.CENTER);

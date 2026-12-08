@@ -563,16 +563,51 @@ test('standalone recovery tries two backups and stops instead of rebuilding the 
  const navigator={onLine:true};
  const standaloneTvIptv=()=>true,clearFirstFrameTimer=()=>{},stopTvWatchdog=()=>{};
  const updatePlayerPlaybackUi=()=>{},tvDirectUrls=()=>['dead','backup','backup2'];
- const startStream=()=>attempts.push(tvDirectAttemptIndex),setTimeout=fn=>{tasks.push(fn);return fn};
+ const startStream=()=>{streamAttemptToken++;attempts.push(tvDirectAttemptIndex)},setTimeout=fn=>{tasks.push(fn);return fn};
  ${recovery}
+ scheduleReconnect(current,true);scheduleReconnect(current,true);
+ result.push(tasks.length,attempts.length,error.textContent);
+ tasks.shift()();
  scheduleReconnect(current,true);tasks.shift()();
  scheduleReconnect(current,true);tasks.shift()();
- scheduleReconnect(current,true);
  result.push(tvIptvUserPaused,!!reconnectTimer);
  `;
  const attempts=[],tasks=[],error={},result=[];
  vm.runInNewContext(vmScript,{attempts,tasks,error,result});
  assert.deepEqual(attempts,[1,2]);
- assert.deepEqual(result,[true,false]);
+ assert.deepEqual(result,[1,0,'Пробую следующий источник…',true,false]);
  assert.match(error.textContent,/Источник недоступен/);
+});
+
+test('fatal HLS event enters the same recovery queue before any decoder fallback',async()=>{
+ const html=fs.readFileSync('app/src/main/assets/standalone/index.html','utf8');
+ const start=html.indexOf('hls.on(Hls.Events.ERROR,async(event,data)=>{');
+ const end=html.indexOf('      if(isCinemaPlaybackOpen()){',start);
+ assert.ok(start>0&&end>start);
+ const block=html.slice(start,end)+'throw Error("crossed into the non-standalone path");});';
+ let failureReports=0,scheduled=0,handler;
+ const run=`
+ let streamAttemptToken=17,attemptToken=17,reconnectTimer=null,playbackPlayerMode='hls';
+ const ch={id:'test'};
+ const standaloneTvIptv=()=>true;
+ const Hls={Events:{ERROR:'error'}},hls={on:(name,fn)=>register(fn)};
+ ${block}
+ `;
+ vm.runInNewContext(run,{register:fn=>handler=fn,reportTvStreamFailure:()=>failureReports++,scheduleReconnect:()=>scheduled++});
+ await handler('error',{fatal:false,type:'networkError'});
+ await handler('error',{fatal:true,type:'networkError',details:'manifestLoadError'});
+ assert.equal(failureReports,1);
+ assert.equal(scheduled,1);
+});
+
+test('renderer death cannot automatically relaunch Standalone',()=>{
+ const java=fs.readFileSync('app/src/main/java/ai/facetalk/app/MainActivity.java','utf8');
+ const start=java.indexOf('@Override public boolean onRenderProcessGone');
+ const end=java.indexOf('@Override public boolean shouldOverrideUrlLoading',start);
+ assert.ok(start>0&&end>start);
+ const callback=java.slice(start,end);
+ assert.ok(callback.includes('return true;'));
+ assert.deepEqual(callback.split('\n').filter(line=>/recreate\(|killProcess\(|loadOrAuthorize\(/.test(line)).map(line=>line.trim()),[
+  'notice.setOnClickListener(v->recreate());'
+ ]);
 });
