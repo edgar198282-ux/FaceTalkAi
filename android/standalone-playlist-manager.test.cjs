@@ -524,3 +524,55 @@ test('partial refresh retains last successful channels when other feeds fail',as
  assert.ok(rows.some(row=>row.name==='Last known channel'));
  assert.ok(rows.some(row=>row.name==='New am'));
 });
+
+test('both national playlist feeds are scheduled before regional or alias feeds',async()=>{
+ const x=setup();
+ await x.win.abajStandaloneGetIptvChannels();
+ await x.scheduled.find(job=>job.active&&job.ms===50).fn();
+ const feeds=x.requests.filter(row=>/iptv/.test(row.url));
+ assert.match(feeds[0].url,/\/countries\/am\.m3u$/);
+ assert.match(feeds[1].url,/\/countries\/ru\.m3u$/);
+ assert.ok(feeds.length<15);
+});
+test('a refreshed source replaces a stale higher-resolution URL for the same channel',async()=>{
+ const prior={name:'Refresh Test (1080p)',url:'https://stream.test/old.m3u8',status:'ONLINE',country:'RU'};
+ const x=setup({indexedDB:snapshotDatabase({items:[prior],at:Date.now()})});
+ await x.win.abajStandaloneGetIptvChannels();
+ x.samples.set('/iptv/countries/ru.m3u','#EXTM3U\n#EXTINF:-1,Refresh Test (720p)\nhttps://stream.test/new.m3u8');
+ await x.win.fetch('/api/iptv/refresh');
+ for(let i=0;i<100&&x.win.abajStandaloneIptvState().updating;i++)await new Promise(setImmediate);
+ const row=(await x.win.abajStandaloneGetIptvChannels()).find(row=>/^Refresh Test/.test(row.name));
+ assert.equal(row.url,'https://stream.test/new.m3u8');
+ assert.ok(row.backups.includes(prior.url));
+});
+test('Russia feed has working-source seed entries before external lists load',async()=>{
+ const x=setup();
+ const rows=await x.win.abajStandaloneGetIptvChannels();
+ assert.ok(rows.filter(row=>row.country==='RU'&&row.verified&&row.url.startsWith('https://')).length>=10);
+});
+
+test('standalone recovery tries two backups and stops instead of rebuilding the player indefinitely',()=>{
+ const html=fs.readFileSync('app/src/main/assets/standalone/index.html','utf8');
+ const recovery=html.slice(html.indexOf('function scheduleReconnect('),html.indexOf('let cinemaTrackMenuKind='));
+ const vmScript=`
+ let streamRetries=0,streamAttemptToken=1,tvDirectAttemptIndex=0,tvDirectAttemptChannel='';
+ let reconnectTimer=null,tvIptvUserPaused=false,nativeMedia3FirstFrameHandler=null,nativeMedia3ErrorHandler=null;
+ let hls=null,nativeMedia3Active=false;
+ const STANDALONE_IPTV_RETRY_LIMIT=2,STANDALONE_IPTV_SOURCE_LIMIT=3;
+ const current={id:'chan'}, document={hidden:false,getElementById:id=>id==='playerError'?error:null};
+ const navigator={onLine:true};
+ const standaloneTvIptv=()=>true,clearFirstFrameTimer=()=>{},stopTvWatchdog=()=>{};
+ const updatePlayerPlaybackUi=()=>{},tvDirectUrls=()=>['dead','backup','backup2'];
+ const startStream=()=>attempts.push(tvDirectAttemptIndex),setTimeout=fn=>{tasks.push(fn);return fn};
+ ${recovery}
+ scheduleReconnect(current,true);tasks.shift()();
+ scheduleReconnect(current,true);tasks.shift()();
+ scheduleReconnect(current,true);
+ result.push(tvIptvUserPaused,!!reconnectTimer);
+ `;
+ const attempts=[],tasks=[],error={},result=[];
+ vm.runInNewContext(vmScript,{attempts,tasks,error,result});
+ assert.deepEqual(attempts,[1,2]);
+ assert.deepEqual(result,[true,false]);
+ assert.match(error.textContent,/Источник недоступен/);
+});
