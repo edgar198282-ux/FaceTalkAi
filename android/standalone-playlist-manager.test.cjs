@@ -524,3 +524,11 @@ test('partial refresh retains last successful channels when other feeds fail',as
  assert.ok(rows.some(row=>row.name==='Last known channel'));
  assert.ok(rows.some(row=>row.name==='New am'));
 });
+
+test('rollback discards built-in snapshots written by the reverted catalogue',async()=>{
+ const item={name:'Only in reverted build',url:'https://iptv.test/temporary.m3u8',status:'ONLINE',country:'RU'};
+ const x=setup({indexedDB:snapshotDatabase({items:[item],at:Date.now(),partial:false})});
+ const rows=await x.win.abajStandaloneGetIptvChannels();
+ assert.ok(!rows.some(row=>row.name===item.name));
+ assert.ok(rows.some(row=>row.country==='AM'));
+});

@@ -232,6 +232,9 @@ function refreshBuiltinIptv(force=false){
 }
 const freeList=async()=>{
  if(!builtinIptvBoot)builtinIptvBoot=iptvSnapshotRead().then(saved=>{
+  // Snapshots marked partial were written by the reverted IPTV builds.
+  // Drop only their built-in cache; user M3U playlists use separate storage.
+  if(typeof saved?.partial==='boolean')saved=null;
   const items=mergeBuiltinIptv([...builtinIptvSeed,...(Array.isArray(saved?.items)?saved.items:[])]);
   builtinIptvData={items,at:Number(saved?.at)||0};
   console.info('ABAJ IPTV cache',JSON.stringify({cached:saved?.items?.length||0,available:items.length}));
