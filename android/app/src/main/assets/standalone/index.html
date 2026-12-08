@@ -8899,8 +8899,26 @@ function startStream(ch,preferBackup=false,forceProxy=false,forceWebCinema=false
   const teamTvFast=tvIsTeamCloudChannel(ch);
   const isCinemaStream=String(ch.id||'').startsWith('cinema:')||
     !!(cinemaExternalChannel&&String(cinemaExternalChannel.id||'')===String(ch.id||''));
-  // Standalone TV stays on one decoder during failover. Never switch between
-  // a Media3 Surface and the WebView while recovering a channel.
+  // Armenian HLS (notably TeamCloud) can render on Android Media3 even
+  // when this TV's system WebView cannot play the stream. Keep one decoder
+  // per attempt and route every failure through the existing bounded queue.
+  const standaloneArmenianMedia3=standaloneTvIptv(ch)&&
+    (String(ch.country||'').toUpperCase()==='AM'||tvIsTeamCloudChannel(ch))&&
+    tvPlayerMode==='auto'&&(!tvForceSystemForChannel(ch)||tvIsTeamCloudChannel(ch))&&
+    tvNativeRaceEligible(ch,src)&&typeof window.AbajNative?.nativeProbeStart==='function';
+  if(standaloneArmenianMedia3){
+    playbackPlayerMode='native';
+    firstFrameTimer=setTimeout(()=>scheduleReconnect(ch,true),11000);
+    nativeMedia3ErrorHandler=()=>scheduleReconnect(ch,true);
+    nativeMedia3FirstFrameHandler=()=>{
+      if(attemptToken!==streamAttemptToken||!current||current.id!==ch.id||reconnectTimer)return;
+      nativeMedia3FirstFrameHandler=null;
+      // A video-only service is still playable; do not switch decoders here.
+      markFrameReady(true);
+    };
+    try{AbajNative.nativeProbeStart(src)}catch(e){scheduleReconnect(ch,true)}
+    return;
+  }
   const nativeRace=!!(!standaloneTvIptv(ch)&&!isCinemaStream&&tvNativeRaceEligible(ch,src)&&window.AbajNative&&typeof AbajNative.nativeProbeStart==='function');
   if(nativeRace){
     nativeMedia3FirstFrameHandler=(elapsed,hasAudio)=>{
@@ -9265,6 +9283,10 @@ function scheduleReconnect(ch,preferBackup=false){
       nativeMedia3FirstFrameHandler=null;
       nativeMedia3ErrorHandler=null;
       if(hls){try{hls.destroy()}catch(e){} hls=null}
+      if(playbackPlayerMode==='native'){
+        try{AbajNative.nativeProbeStop()}catch(e){}
+        if(nativeMedia3Active)setNativeMedia3Visible(false);
+      }
       const v=document.getElementById('video');
       try{v?.pause();v?.removeAttribute('src');v?.load()}catch(e){}
       tvIptvUserPaused=true;

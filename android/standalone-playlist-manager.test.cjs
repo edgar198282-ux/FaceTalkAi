@@ -557,7 +557,7 @@ test('standalone recovery tries two backups and stops instead of rebuilding the 
  const vmScript=`
  let streamRetries=0,streamAttemptToken=1,tvDirectAttemptIndex=0,tvDirectAttemptChannel='';
  let reconnectTimer=null,tvIptvUserPaused=false,nativeMedia3FirstFrameHandler=null,nativeMedia3ErrorHandler=null;
- let hls=null,nativeMedia3Active=false;
+ let hls=null,nativeMedia3Active=false,playbackPlayerMode='hls';
  const STANDALONE_IPTV_RETRY_LIMIT=2,STANDALONE_IPTV_SOURCE_LIMIT=3;
  const current={id:'chan'}, document={hidden:false,getElementById:id=>id==='playerError'?error:null};
  const navigator={onLine:true};
@@ -610,4 +610,28 @@ test('renderer death cannot automatically relaunch Standalone',()=>{
  assert.deepEqual(callback.split('\n').filter(line=>/recreate\(|killProcess\(|loadOrAuthorize\(/.test(line)).map(line=>line.trim()),[
   'notice.setOnClickListener(v->recreate());'
  ]);
+});
+
+test('Armenian HLS selects Media3 once and sends decoder failure to the bounded queue',()=>{
+ const html=fs.readFileSync('app/src/main/assets/standalone/index.html','utf8');
+ const start=html.indexOf('  const standaloneArmenianMedia3=');
+ const end=html.indexOf('  const nativeRace=',start);
+ assert.ok(start>0&&end>start);
+ const block=html.slice(start,end);
+ const events=[];
+ vm.runInNewContext(`
+ const ch={id:'am1',country:'AM'},src='https://tv.test/am.m3u8',tvPlayerMode='auto';
+ const current=ch,attemptToken=1,streamAttemptToken=1,reconnectTimer=null;
+ let firstFrameTimer,nativeMedia3FirstFrameHandler,nativeMedia3ErrorHandler,playbackPlayerMode;
+ const standaloneTvIptv=()=>true,tvIsTeamCloudChannel=()=>false,tvForceSystemForChannel=()=>false;
+ const tvNativeRaceEligible=()=>true,scheduleReconnect=()=>events.push('queued');
+ const markFrameReady=()=>events.push('frame');
+ const AbajNative={nativeProbeStart:()=>events.push('media3')},window={AbajNative};
+ const setTimeout=()=>9;
+ function run(){${block} events.push('webview');}
+ run();
+ nativeMedia3FirstFrameHandler();
+ nativeMedia3ErrorHandler();
+ `,{events});
+ assert.deepEqual(events,['media3','frame','queued']);
 });
