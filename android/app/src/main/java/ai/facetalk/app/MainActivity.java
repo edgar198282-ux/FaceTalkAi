@@ -41,7 +41,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.RenderProcessGoneDetail;
 import android.widget.Toast;
 import android.view.View;
 import android.view.PixelCopy;
@@ -2563,29 +2562,6 @@ public class MainActivity extends Activity {
             @Override public void onHideCustomView(){hideCustomView();}
         });
         webView.setWebViewClient(new WebViewClient(){
-            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
-                if(!BuildConfig.STANDALONE_BUILD||view!=webView)return super.onRenderProcessGone(view,detail);
-                Log.w("AbajStandalone","WebView renderer ended; crashed="+detail.didCrash());
-                fullscreenContainer.removeView(view);
-                webView=null;
-                view.destroy();
-                stopNativeProbe(true);
-                stopMobileCinema();
-                // Keep the app open. Do not recreate the activity automatically
-                // after renderer death or re-enter the same failing decoder.
-                if(!isFinishing()){
-                    TextView notice=new TextView(MainActivity.this);
-                    notice.setText("Видеоплеер остановился. Нажмите OK, чтобы вернуться в меню.");
-                    notice.setTextColor(Color.WHITE);
-                    notice.setBackgroundColor(Color.BLACK);
-                    notice.setGravity(Gravity.CENTER);
-                    notice.setFocusable(true);
-                    notice.setOnClickListener(v->recreate());
-                    fullscreenContainer.addView(notice,new FrameLayout.LayoutParams(-1,-1));
-                    notice.requestFocus();
-                }
-                return true;
-            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){ Uri uri=request.getUrl(); String url=uri.toString(), scheme=uri.getScheme()==null?"":uri.getScheme().toLowerCase(), host=uri.getHost()==null?"":uri.getHost().toLowerCase();
                 if("facetalk".equals(scheme)&&"check-update".equalsIgnoreCase(uri.getHost())){if(!BuildConfig.PLAY_STORE_BUILD)checkForAppUpdate(true,true);return true;}
                 if(BuildConfig.STANDALONE_BUILD&&!url.startsWith("file:///android_asset/standalone/")){openExternal(uri);return true;}
