@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-11T15:04:29+00:00",
-  "unique_channels": 14946,
+  "updated_at_utc": "2026-12-12T09:33:37+00:00",
+  "unique_channels": 14941,
   "official_channels": 24,
   "public_sources": 86,
   "successful_sources": 85,
@@ -321,20 +321,20 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/general.m3u",
-      "parsed": 2838,
-      "new": 2786
+      "parsed": 2859,
+      "new": 2807
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/movies.m3u",
-      "parsed": 738,
-      "new": 735
+      "parsed": 735,
+      "new": 732
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/series.m3u",
-      "parsed": 462,
-      "new": 394
+      "parsed": 460,
+      "new": 392
     },
     {
       "country": "HQ",
@@ -358,7 +358,7 @@
       "country": "HQ",
       "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
       "parsed": 2181,
-      "new": 1849
+      "new": 1848
     },
     {
       "country": "HQ",
@@ -381,20 +381,20 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
-      "parsed": 779,
-      "new": 713
+      "parsed": 774,
+      "new": 708
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
-      "parsed": 892,
-      "new": 797
+      "parsed": 891,
+      "new": 796
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/best.m3u",
       "parsed": 10400,
-      "new": 3775
+      "new": 3769
     },
     {
       "country": "HQ",
@@ -465,14 +465,14 @@
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
-      "parsed": 535,
+      "parsed": 536,
       "new": 120
     },
     {
       "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
-      "parsed": 682,
-      "new": 569
+      "parsed": 674,
+      "new": 561
     },
     {
       "country": "RU",
