@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-15T13:56:13+00:00",
-  "unique_channels": 15048,
+  "updated_at_utc": "2026-12-16T08:33:05+00:00",
+  "unique_channels": 15152,
   "official_channels": 24,
   "public_sources": 86,
   "successful_sources": 85,
@@ -321,26 +321,26 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/general.m3u",
-      "parsed": 2893,
-      "new": 2841
+      "parsed": 2899,
+      "new": 2847
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/movies.m3u",
-      "parsed": 756,
-      "new": 753
+      "parsed": 759,
+      "new": 756
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/series.m3u",
-      "parsed": 471,
-      "new": 398
+      "parsed": 473,
+      "new": 400
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/kids.m3u",
-      "parsed": 454,
-      "new": 447
+      "parsed": 455,
+      "new": 448
     },
     {
       "country": "HQ",
@@ -369,14 +369,14 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/sports.m3u",
-      "parsed": 530,
-      "new": 499
+      "parsed": 531,
+      "new": 500
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u",
-      "parsed": 239,
-      "new": 216
+      "parsed": 243,
+      "new": 220
     },
     {
       "country": "HQ",
@@ -387,14 +387,14 @@
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
-      "parsed": 904,
-      "new": 807
+      "parsed": 905,
+      "new": 808
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/best.m3u",
       "parsed": 10454,
-      "new": 3727
+      "new": 3728
     },
     {
       "country": "HQ",
@@ -471,8 +471,8 @@
     {
       "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
-      "parsed": 704,
-      "new": 589
+      "parsed": 789,
+      "new": 674
     },
     {
       "country": "RU",
