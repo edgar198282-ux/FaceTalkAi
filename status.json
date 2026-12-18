@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-18T05:21:41+00:00",
+  "updated_at_utc": "2026-12-18T12:44:53+00:00",
   "unique_channels": 15206,
   "official_channels": 24,
   "public_sources": 86,
@@ -465,7 +465,7 @@
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
-      "parsed": 536,
+      "parsed": 538,
       "new": 124
     },
     {
