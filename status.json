@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-19T17:04:06+00:00",
-  "unique_channels": 15167,
+  "updated_at_utc": "2026-12-19T21:17:35+00:00",
+  "unique_channels": 15170,
   "official_channels": 24,
   "public_sources": 86,
   "successful_sources": 85,
@@ -357,8 +357,8 @@
     {
       "country": "HQ",
       "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
-      "parsed": 2181,
-      "new": 1853
+      "parsed": 2193,
+      "new": 1859
     },
     {
       "country": "HQ",
@@ -388,7 +388,7 @@
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
       "parsed": 918,
-      "new": 820
+      "new": 819
     },
     {
       "country": "HQ",
@@ -472,7 +472,7 @@
       "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
       "parsed": 797,
-      "new": 685
+      "new": 683
     },
     {
       "country": "RU",
