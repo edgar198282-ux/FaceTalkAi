@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-23T13:47:43+00:00",
-  "unique_channels": 15399,
+  "updated_at_utc": "2026-12-23T22:55:43+00:00",
+  "unique_channels": 15166,
   "official_channels": 24,
   "public_sources": 86,
   "successful_sources": 85,
@@ -393,38 +393,38 @@
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/best.m3u",
-      "parsed": 10560,
-      "new": 3904
+      "parsed": 10492,
+      "new": 3677
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/online.m3u",
-      "parsed": 8796,
+      "parsed": 8698,
       "new": 0
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/denxvofficial/IPTV/main/iptv-top.m3u",
       "parsed": 391,
-      "new": 366
+      "new": 363
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/denxvofficial/IPTV/main/iptv.m3u",
       "parsed": 842,
-      "new": 417
+      "new": 416
     },
     {
       "country": "RU",
       "url": "https://dearbulut.github.io/iptv/playlists/country/ru.m3u",
-      "parsed": 446,
+      "parsed": 427,
       "new": 0
     },
     {
       "country": "RU",
       "url": "https://iptv-org.github.io/iptv/languages/rus.m3u",
       "parsed": 559,
-      "new": 19
+      "new": 20
     },
     {
       "country": "AM",
@@ -466,13 +466,13 @@
       "country": "RU",
       "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
       "parsed": 470,
-      "new": 104
+      "new": 99
     },
     {
       "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
       "parsed": 795,
-      "new": 679
+      "new": 683
     },
     {
       "country": "RU",
@@ -490,7 +490,7 @@
       "country": "UA",
       "url": "https://iptv-org.github.io/iptv/countries/ua.m3u",
       "parsed": 152,
-      "new": 3
+      "new": 1
     },
     {
       "country": "BY",
