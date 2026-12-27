@@ -1,10 +1,10 @@
 {
-  "updated_at_utc": "2026-12-27T13:15:19+00:00",
-  "unique_channels": 13639,
+  "updated_at_utc": "2026-12-27T22:15:52+00:00",
+  "unique_channels": 15142,
   "official_channels": 24,
   "public_sources": 86,
-  "successful_sources": 81,
-  "failed_sources": 5,
+  "successful_sources": 84,
+  "failed_sources": 2,
   "sources": [
     {
       "country": "RU",
@@ -350,62 +350,68 @@
     },
     {
       "country": "HQ",
+      "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
+      "parsed": 2194,
+      "new": 1886
+    },
+    {
+      "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/news.m3u",
       "parsed": 1072,
-      "new": 1039
+      "new": 960
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/sports.m3u",
       "parsed": 540,
-      "new": 532
+      "new": 513
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/documentary.m3u",
       "parsed": 239,
-      "new": 223
+      "new": 220
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/music.m3u",
       "parsed": 775,
-      "new": 752
+      "new": 713
     },
     {
       "country": "HQ",
       "url": "https://iptv-org.github.io/iptv/categories/entertainment.m3u",
       "parsed": 937,
-      "new": 869
+      "new": 835
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/best.m3u",
-      "parsed": 10477,
-      "new": 3884
+      "parsed": 10489,
+      "new": 3659
     },
     {
       "country": "HQ",
       "url": "https://dearbulut.github.io/iptv/playlists/online.m3u",
-      "parsed": 8704,
+      "parsed": 8697,
       "new": 0
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/denxvofficial/IPTV/main/iptv-top.m3u",
       "parsed": 391,
-      "new": 364
+      "new": 363
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/denxvofficial/IPTV/main/iptv.m3u",
       "parsed": 842,
-      "new": 420
+      "new": 418
     },
     {
       "country": "RU",
       "url": "https://dearbulut.github.io/iptv/playlists/country/ru.m3u",
-      "parsed": 423,
+      "parsed": 422,
       "new": 0
     },
     {
@@ -428,6 +434,12 @@
     },
     {
       "country": "AM",
+      "url": "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/am.m3u",
+      "parsed": 9,
+      "new": 1
+    },
+    {
+      "country": "AM",
       "url": "https://dearbulut.github.io/iptv/playlists/country/am.m3u",
       "parsed": 4,
       "new": 0
@@ -436,7 +448,7 @@
       "country": "AM",
       "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_armenia.m3u8",
       "parsed": 3,
-      "new": 2
+      "new": 0
     },
     {
       "country": "RU",
@@ -446,15 +458,21 @@
     },
     {
       "country": "RU",
+      "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
+      "parsed": 420,
+      "new": 73
+    },
+    {
+      "country": "RU",
       "url": "https://ngrch.github.io/iptv/ru.m3u",
       "parsed": 801,
-      "new": 687
+      "new": 682
     },
     {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_russia.m3u8",
       "parsed": 59,
-      "new": 48
+      "new": 0
     },
     {
       "country": "GE",
@@ -500,24 +518,9 @@
       "error": "HTTPError: HTTP Error 404: Not Found"
     },
     {
-      "country": "HQ",
-      "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
-      "error": "HTTPError: HTTP Error 503: Backend.max_conn reached"
-    },
-    {
       "country": "RU",
       "url": "https://raw.githubusercontent.com/smolnp/IPTVru/refs/heads/gh-pages/IPTVstable.m3u8",
-      "error": "HTTPError: HTTP Error 503: Backend.max_conn reached"
-    },
-    {
-      "country": "AM",
-      "url": "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/am.m3u",
-      "error": "HTTPError: HTTP Error 503: Backend.max_conn reached"
-    },
-    {
-      "country": "RU",
-      "url": "https://raw.githubusercontent.com/substanc1/iptv-russia/main/streams/ru.m3u",
-      "error": "HTTPError: HTTP Error 503: Backend.max_conn reached"
+      "error": "HTTPError: HTTP Error 404: Not Found"
     }
   ],
   "note": "Channel presence does not guarantee stream availability. Free public sources only."
